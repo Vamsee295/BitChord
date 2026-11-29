@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { usePlayer } from '@/state/player';
+import { getPlayhead, usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
+
+const SEEK_STEP_SEC = 5;
 
 /** Typing in a field shouldn't trigger the player. */
 function typing(target: EventTarget | null): boolean {
@@ -25,9 +27,10 @@ function focusSearch(navigate: ReturnType<typeof useNavigate>) {
 }
 
 /**
- * The web player's shortcuts, which BitChord matches (report §8): Space
- * play/pause; ⌘/Ctrl+→ / ← next/previous; ⌘/Ctrl+↑ / ↓ volume; ⌘/Ctrl+F or
- * "/" focuses search; Esc closes the full-screen player, else the side panel.
+ * The web player's shortcuts: Space play/pause; ←/→ seek 5s; ⌘/Ctrl+→/←
+ * next/previous; ⌘/Ctrl+↑/↓ volume; M mute; L lyrics; Q/U Up Next;
+ * ⌘/Ctrl+F or "/" focuses search; "?" toggles the shortcuts cheat sheet;
+ * Esc closes overlays/panels.
  */
 export function useKeyboardShortcuts() {
   const navigate = useNavigate();
@@ -35,6 +38,7 @@ export function useKeyboardShortcuts() {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey) return;
       const player = usePlayer.getState();
+      const ui = useUi.getState();
       const command = event.metaKey || event.ctrlKey;
 
       if (command && (event.key === 'f' || event.key === 'F')) {
@@ -53,15 +57,48 @@ export function useKeyboardShortcuts() {
         event.preventDefault();
         return focusSearch(navigate);
       }
+      if (event.key === '?' && !command) {
+        event.preventDefault();
+        return ui.setShowShortcuts(!ui.showShortcuts);
+      }
       if (event.key === 'Escape') {
-        const ui = useUi.getState();
+        if (ui.showShortcuts) {
+          ui.setShowShortcuts(false);
+          return;
+        }
         // A menu or dialog over the player closes first, on its own.
         if ((event.target as HTMLElement | null)?.closest('[role="menu"], [role="dialog"]:not([data-full-screen])')) return;
         if (ui.fullScreen) ui.setFullScreen(false);
         else if (ui.sidePanel) ui.closeSidePanel();
         return;
       }
-      if (!command) return;
+
+      if (!command) {
+        const lower = event.key.toLowerCase();
+        if (lower === 'm') {
+          event.preventDefault();
+          return player.toggleMute();
+        }
+        if (lower === 'l') {
+          event.preventDefault();
+          return ui.toggleSidePanel('lyrics');
+        }
+        if (lower === 'q' || lower === 'u') {
+          event.preventDefault();
+          return ui.toggleSidePanel('up-next');
+        }
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          if ((event.target as HTMLElement | null)?.closest('[role="slider"]')) return;
+          const pos = getPlayhead()?.sec;
+          if (pos === undefined) return;
+          event.preventDefault();
+          const duration = player.nowPlaying?.durationSec ?? Infinity;
+          const delta = event.key === 'ArrowRight' ? SEEK_STEP_SEC : -SEEK_STEP_SEC;
+          return player.seek(Math.min(duration, Math.max(0, pos + delta)));
+        }
+        return;
+      }
+
       switch (event.key) {
         case 'ArrowRight':
           event.preventDefault();

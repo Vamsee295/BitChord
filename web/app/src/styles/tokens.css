@@ -151,8 +151,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme='dark'] {
     color-scheme: dark;
 
     --pageBG: #1f1f1f;
@@ -212,7 +211,6 @@
 
     --skeleton-fill: #ffffff12;
     --skeleton-shimmer: #ffffff14;
-  }
 }
 
 /* Increased contrast: drop the translucency, as Apple's _IC tokens do. */
@@ -223,10 +221,8 @@
     --systemSecondary: #000000c2;
     --labelDivider: #0000004d;
   }
-}
 
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root {
+  :root[data-theme='dark'] {
     --glassMaterialBackground: #0e0e0e;
     --systemSecondary: #ffffffb3;
     --labelDivider: #ffffff4d;

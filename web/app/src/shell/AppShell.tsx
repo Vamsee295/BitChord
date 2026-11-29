@@ -21,6 +21,9 @@ const mobile = isMobileBrowser();
 
 // It carries am-lyrics; loaded the first time it opens, as the side panel's lyrics are.
 const FullScreenPlayer = lazy(() => import('./FullScreenPlayer').then((m) => ({ default: m.FullScreenPlayer })));
+const KeyboardShortcutsModal = lazy(() =>
+  import('./KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal })),
+);
 
 /**
  * The app frame (report §1): glass sidebar, the scrolling page, the floating
@@ -42,6 +45,8 @@ export function AppShell() {
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
   const fullScreen = useUi((s) => s.fullScreen);
+  const showShortcuts = useUi((s) => s.showShortcuts);
+  const setShowShortcuts = useUi((s) => s.setShowShortcuts);
 
   let banner = null;
   if (mobile) {
@@ -94,6 +99,11 @@ export function AppShell() {
       {fullScreen && (
         <Suspense fallback={null}>
           <FullScreenPlayer />
+        </Suspense>
+      )}
+      {showShortcuts && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsModal onClose={() => setShowShortcuts(false)} />
         </Suspense>
       )}
     </div>

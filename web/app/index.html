@@ -6,6 +6,13 @@
       // The extension trusts https://bitchord.in only (web/extension/site.config.ts),
       // so www goes there before anything loads, keeping its path and query.
       if (location.hostname === 'www.bitchord.in') location.replace('https://bitchord.in' + location.pathname + location.search + location.hash);
+      // Apply the saved or system theme before first paint to avoid flashing.
+      try {
+        var t = localStorage.getItem('bitchord:theme');
+        var dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) {}
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />

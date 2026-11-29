@@ -16,6 +16,9 @@ interface UiState {
   /** The extension install banner, dismissed for this tab only. */
   installBannerDismissed: boolean;
   dismissInstallBanner: () => void;
+  /** Keyboard shortcuts cheat-sheet dialog ("?"). */
+  showShortcuts: boolean;
+  setShowShortcuts: (open: boolean) => void;
 }
 
 const BANNER_KEY = 'bitchord:install-banner-dismissed';
@@ -33,6 +36,8 @@ export const useUi = create<UiState>()((set) => ({
     sessionStorage.setItem(BANNER_KEY, '1');
     set({ installBannerDismissed: true });
   },
+  showShortcuts: false,
+  setShowShortcuts: (showShortcuts) => set({ showShortcuts }),
 }));
 
 // For browser-driven tests, next to __bcPlayer.
