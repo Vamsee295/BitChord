@@ -8,11 +8,17 @@ import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { LyricClock } from '@/lyrics/clock';
 import { onUngrantedChange, ungrantedOrigins } from '@/lyrics/http';
 import type { SourceState } from '@/lyrics/repository';
-import { enabledSources } from '@/lyrics/settings';
+import { enabledSources, useLyricsSettings } from '@/lyrics/settings';
 import { sourceById, type LyricsSourceId } from '@/lyrics/sources';
+import { translateLines, translationLanguageName } from '@/lyrics/translate';
 import { useLyrics, useLyricsUi } from '@/lyrics/useLyrics';
 import { getAudio, getPlayhead, usePlayer } from '@/state/player';
 import { LyricsSettings } from './LyricsSettings';
+
+interface AmLyricsLine {
+  text: Array<{ text: string }>;
+  translation?: string;
+}
 
 type AmLyricsElement = HTMLElement & {
   currentTime: number;
@@ -22,6 +28,11 @@ type AmLyricsElement = HTMLElement & {
   highlightColor: string;
   fontFamily?: string;
   updateComplete?: Promise<unknown>;
+  noAutoAlternates?: boolean;
+  showTranslation?: boolean;
+  isLoading?: boolean;
+  lyrics?: AmLyricsLine[];
+  applyTranslation?: () => Promise<void>;
 };
 
 /**
@@ -99,6 +110,9 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
   const deck = usePlayer((s) => s.deck);
   const mixing = usePlayer((s) => s.mixing);
   const videoId = usePlayer((s) => s.nowPlaying?.videoId);
+  const translationLanguage = useLyricsSettings((s) => s.translationLanguage);
+  const appliedLangRef = useRef<string | null>(null);
+  const translateAbortRef = useRef<AbortController | null>(null);
 
   // Created by hand, with its TTML set before it's attached: am-lyrics starts
   // loading the moment it connects, and through React the properties arrive
@@ -113,6 +127,33 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
     el.fontFamily = LYRIC_FONT;
     el.className = 'block min-h-0 flex-1 overflow-hidden [--am-lyrics-highlight-color:#fff]';
     el.toggleAttribute('data-full', full);
+    // Replace am-lyrics' hardcoded 'en' translator so it targets the chosen language.
+    el.applyTranslation = async () => {
+      if (el.noAutoAlternates || !el.showTranslation || !el.lyrics?.length) return;
+      const targetLang = useLyricsSettings.getState().translationLanguage;
+      if (appliedLangRef.current === targetLang && el.lyrics.every((l) => l.translation !== undefined)) return;
+
+      translateAbortRef.current?.abort();
+      const controller = new AbortController();
+      translateAbortRef.current = controller;
+      const snapshotLyrics = el.lyrics;
+      el.isLoading = true;
+      try {
+        const rawLines = snapshotLyrics.map((line) => line.text.map((s) => s.text).join(''));
+        if (rawLines.every((t) => !t.trim())) return;
+        const translations = await translateLines(rawLines, targetLang, controller.signal);
+        if (controller.signal.aborted || element.current !== el || el.lyrics !== snapshotLyrics) return;
+        appliedLangRef.current = targetLang;
+        el.lyrics = snapshotLyrics.map((line, index) => ({
+          ...line,
+          translation: translations[index] || undefined,
+        }));
+      } catch (e) {
+        if (!controller.signal.aborted) console.error('Translation failed', e);
+      } finally {
+        if (!controller.signal.aborted) el.isLoading = false;
+      }
+    };
     const onLineClick = (event: Event) => {
       const timestamp = (event as CustomEvent<{ timestamp: number }>).detail?.timestamp;
       if (typeof timestamp === 'number') usePlayer.getState().seek(timestamp / 1000);
@@ -139,6 +180,7 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
       scroller.addEventListener('scroll', fade, { passive: true, signal: unmounted.signal });
     });
     return () => {
+      translateAbortRef.current?.abort();
       unmounted.abort();
       el.removeEventListener('line-click', onLineClick);
       el.remove();
@@ -149,8 +191,17 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
   }, []);
 
   useEffect(() => {
+    appliedLangRef.current = null;
     if (element.current && element.current.ttml !== ttml) element.current.ttml = ttml;
   }, [ttml]);
+
+  useEffect(() => {
+    const el = element.current;
+    if (!el || !el.showTranslation) return;
+    if (appliedLangRef.current !== translationLanguage) {
+      void el.applyTranslation?.();
+    }
+  }, [translationLanguage]);
 
   useEffect(() => {
     const audio = getAudio();
@@ -242,6 +293,7 @@ function ProviderPicker({ current, full }: { current: LyricsSourceId | null; ful
   const states = useLyricsUi((s) => s.states[videoId]) ?? NO_STATES;
   const picked = useLyricsUi((s) => s.picked[videoId]);
   const pick = useLyricsUi((s) => s.pick);
+  const translationLanguage = useLyricsSettings((s) => s.translationLanguage);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [settings, setSettings] = useState(false);
   const close = useCallback(() => setAnchor(null), []);
@@ -300,6 +352,9 @@ function ProviderPicker({ current, full }: { current: LyricsSourceId | null; ful
             );
           })}
           <MenuSeparator />
+          <MenuItem trailing={translationLanguageName(translationLanguage)} onSelect={() => (close(), setSettings(true))}>
+            Translation Language…
+          </MenuItem>
           <MenuItem onSelect={() => (close(), setSettings(true))}>Lyric Settings…</MenuItem>
         </Menu>
       )}

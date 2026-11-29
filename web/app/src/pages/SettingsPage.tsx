@@ -189,7 +189,7 @@ export default function SettingsPage() {
           <button className={`${settingsUi.integrationPlain} ${settingsUi.linkRow}`} onClick={() => setLyrics(true)}>
             <span className={settingsUi.integrationName}>Lyric Sources</span>
             <span className={settingsUi.value}>
-              Order, sources, syllable timing
+              Order, sources, syllable timing, translation
               <ChevronRight size={16} />
             </span>
           </button>

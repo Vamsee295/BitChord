@@ -11,25 +11,34 @@ interface LyricsSettings {
   disabled: LyricsSourceId[];
   /** Keep looking past a line-timed answer for a word-timed one (LyricsRepository.prioritizeSyllableSync). */
   preferSyllables: boolean;
+  /** Target language (BCP-47 / Google `tl` code) when translating lyrics. */
+  translationLanguage: string;
   setEnabled: (id: LyricsSourceId, on: boolean) => void;
   move: (id: LyricsSourceId, by: -1 | 1) => void;
   setPreferSyllables: (on: boolean) => void;
+  setTranslationLanguage: (lang: string) => void;
   reset: () => void;
 }
 
 const KEY = 'bitchord:lyrics';
-type Saved = Pick<LyricsSettings, 'order' | 'disabled' | 'preferSyllables'>;
+type Saved = Pick<LyricsSettings, 'order' | 'disabled' | 'preferSyllables' | 'translationLanguage'>;
 
 const DEFAULTS: Saved = {
   order: LYRICS_SOURCES.map((s) => s.id),
   disabled: [],
   preferSyllables: false,
+  translationLanguage: 'en',
 };
 
 function load(): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>;
-    return { ...DEFAULTS, ...saved, order: orderedSources(saved.order ?? DEFAULTS.order) };
+    return {
+      ...DEFAULTS,
+      ...saved,
+      order: orderedSources(saved.order ?? DEFAULTS.order),
+      translationLanguage: saved.translationLanguage || DEFAULTS.translationLanguage,
+    };
   } catch {
     return DEFAULTS;
   }
@@ -38,8 +47,8 @@ function load(): Saved {
 export const useLyricsSettings = create<LyricsSettings>()((set, get) => {
   const save = (change: Partial<Saved>) => {
     set(change);
-    const { order, disabled, preferSyllables } = get();
-    localStorage.setItem(KEY, JSON.stringify({ order, disabled, preferSyllables }));
+    const { order, disabled, preferSyllables, translationLanguage } = get();
+    localStorage.setItem(KEY, JSON.stringify({ order, disabled, preferSyllables, translationLanguage }));
   };
   return {
     ...load(),
@@ -53,6 +62,7 @@ export const useLyricsSettings = create<LyricsSettings>()((set, get) => {
       save({ order });
     },
     setPreferSyllables: (preferSyllables) => save({ preferSyllables }),
+    setTranslationLanguage: (translationLanguage) => save({ translationLanguage }),
     reset: () => save(DEFAULTS),
   };
 });

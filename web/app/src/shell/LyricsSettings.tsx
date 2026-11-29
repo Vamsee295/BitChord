@@ -1,10 +1,12 @@
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Select } from '@/components/Select';
 import { getBridge } from '@/extension/bridge';
 import { LYRIC_EXTENSION_ORIGINS as EXTENSION_ORIGINS } from '@/lyrics/http';
 import { useLyricsSettings } from '@/lyrics/settings';
 import { sourceById } from '@/lyrics/sources';
+import { TRANSLATION_LANGUAGES, translationLanguageName } from '@/lyrics/translate';
 
 const section = 'mx-1 mt-[18px] mb-1.5 type-subhead-emphasized uppercase text-secondary';
 const note = 'mx-1 mb-2 type-callout text-secondary';
@@ -20,9 +22,17 @@ const moveButton = 'grid size-[26px] place-items-center rounded-[6px] text-secon
  * the web needs: letting the extension reach the hosts a page can't.
  */
 export function LyricsSettings({ onClose }: { onClose: () => void }) {
-  const { order, disabled, preferSyllables, setEnabled, move, setPreferSyllables, reset } =
+  const { order, disabled, preferSyllables, translationLanguage, setEnabled, move, setPreferSyllables, setTranslationLanguage, reset } =
     useLyricsSettings();
   const [granted, setGranted] = useState<string[] | null>(null);
+  const languageOptions = useMemo(
+    () =>
+      TRANSLATION_LANGUAGES.map((l) => ({
+        value: l.code,
+        label: translationLanguageName(l.code),
+      })),
+    [],
+  );
 
   useEffect(() => {
     const check = () =>
@@ -87,13 +97,25 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
             })}
           </ol>
 
-          <label className={`${group} ${toggle} py-2 pr-2.5 pl-3`}>
+          <label className={`${group} ${toggle} mt-3 py-2 pr-2.5 pl-3`}>
             <input type="checkbox" className={checkbox} checked={preferSyllables} onChange={(e) => setPreferSyllables(e.currentTarget.checked)} />
             <span className="flex min-w-0 flex-col">
               <span className="type-body-emphasized">Prefer syllable timing</span>
               <span className="truncate type-callout text-secondary">Keep looking past a line-timed answer for a word-timed one.</span>
             </span>
           </label>
+
+          <h3 className={section}>Translation</h3>
+          <p className={note}>Destination language when you tap Translate inside the lyrics panel.</p>
+          <div className={`${group} flex items-center justify-between gap-3 py-2 pr-2.5 pl-3`}>
+            <span className="type-body-emphasized">Translate lyrics into</span>
+            <Select
+              label="Translate lyrics into"
+              value={translationLanguage}
+              options={languageOptions}
+              onChange={setTranslationLanguage}
+            />
+          </div>
 
           <h3 className={section}>Extension access</h3>
           {granted === null ? (
